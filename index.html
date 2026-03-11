@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>全齡段 BMI 計算器</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 FontAwesome 圖示 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700;900&display=swap');
+
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            /* 動態漸層背景 */
+            background: linear-gradient(-45deg, #ee7752, #e73c7e, #23a6d5, #23d5ab);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+            min-height: 100vh;
+        }
+
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        /* 隱藏數字輸入框的上下箭頭 */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+
+        .result-enter {
+            animation: slideUpFade 0.5s ease-out forwards;
+        }
+
+        @keyframes slideUpFade {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* 自定義進度條 */
+        .bmi-bar-container {
+            width: 100%;
+            height: 12px;
+            background: linear-gradient(to right, #3b82f6 0%, #3b82f6 20%, #10b981 20%, #10b981 50%, #f59e0b 50%, #f59e0b 70%, #ef4444 70%, #ef4444 100%);
+            border-radius: 999px;
+            position: relative;
+            margin-top: 2rem;
+            margin-bottom: 1rem;
+        }
+        
+        .bmi-marker {
+            position: absolute;
+            top: -8px;
+            width: 4px;
+            height: 28px;
+            background-color: #1f2937;
+            border-radius: 2px;
+            box-shadow: 0 0 4px rgba(0,0,0,0.3);
+            transition: left 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            transform: translateX(-50%);
+        }
+        .bmi-marker::after {
+            content: '';
+            position: absolute;
+            top: -6px;
+            left: 50%;
+            transform: translateX(-50%);
+            border-width: 6px 6px 0 6px;
+            border-style: solid;
+            border-color: #1f2937 transparent transparent transparent;
+        }
+
+        /* AI 內容樣式 */
+        #aiAdviceContent ul { list-style-type: disc; padding-left: 1.5rem; margin-bottom: 0.75rem; margin-top: 0.5rem; }
+        #aiAdviceContent li { margin-bottom: 0.25rem; }
+        #aiAdviceContent p { margin-bottom: 0.75rem; }
+        #aiAdviceContent strong { color: #9333ea; font-weight: bold; }
+    </style>
+</head>
+<body class="min-h-screen py-8 px-4 md:px-8 flex flex-col lg:flex-row items-center lg:items-start justify-center gap-6 lg:gap-8">
+
+    <!-- 左側：BMI 計算器 -->
+    <div class="glass-card w-full max-w-lg rounded-3xl shadow-2xl overflow-hidden lg:sticky lg:top-8">
+        <!-- Header -->
+        <div class="text-center pt-8 pb-4 px-8">
+            <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gradient-to-tr from-blue-500 to-teal-400 text-white shadow-lg mb-4">
+                <i class="fa-solid fa-heart-pulse text-3xl"></i>
+            </div>
+            <h1 class="text-3xl font-bold text-gray-800 tracking-wider">BMI 健康計算器</h1>
+            <p class="text-gray-500 mt-2 text-sm">支援一般成人、銀髮族及青少年標準</p>
+        </div>
+
+        <!-- Form Section -->
+        <div class="px-8 pb-8" id="inputSection">
+            <div class="space-y-5">
+                <!-- 年齡輸入 -->
+                <div class="relative">
+                    <label class="block text-sm font-semibold text-gray-700 mb-1" for="age">
+                        <i class="fa-solid fa-cake-candles text-pink-400 mr-2"></i>年齡 (歲)
+                    </label>
+                    <input type="number" id="age" placeholder="請輸入年齡 (例如: 25)" class="w-full pl-4 pr-4 py-3 bg-white border border-gray-200 rounded-xl focus:ring-2 focus:ring-teal-400 focus:border-transparent outline-none transition-all shadow-sm">
+                </div>
+
+                <!-- 身高輸入 -->
+                <div class="relative">
+                    <label class="block text-sm font-semibold text-gray-700 mb-1" for="height">
+                        <i class="fa-solid fa-ruler-vertical text-blue-400 mr-2"></i>身高 (公分)
+                    </label>
+                    <input type="number" id="height" placeholder="請輸入身高 (例如: 175)" class="w-full pl-4 pr-4 py-3 bg-white border border-gray-200 rounded-xl focus:ring-2 focus:ring-teal-400 focus:border-transparent outline-none transition-all shadow-sm">
+                </div>
+
+                <!-- 體重輸入 -->
+                <div class="relative">
+                    <label class="block text-sm font-semibold text-gray-700 mb-1" for="weight">
+                        <i class="fa-solid fa-weight-scale text-orange-400 mr-2"></i>體重 (公斤)
+                    </label>
+                    <input type="number" id="weight" placeholder="請輸入體重 (例如: 65)" class="w-full pl-4 pr-4 py-3 bg-white border border-gray-200 rounded-xl focus:ring-2 focus:ring-teal-400 focus:border-transparent outline-none transition-all shadow-sm">
+                </div>
+
+                <!-- 錯誤訊息 -->
+                <div id="errorMsg" class="hidden text-red-500 text-sm font-medium text-center">
+                    <i class="fa-solid fa-circle-exclamation mr-1"></i>請完整填寫所有欄位，且數值必須大於 0。
+                </div>
+
+                <!-- 計算按鈕 -->
+                <button onclick="calculateBMI()" class="w-full mt-4 bg-gradient-to-r from-teal-400 to-blue-500 hover:from-teal-500 hover:to-blue-600 text-white font-bold py-3 px-4 rounded-xl shadow-lg transform transition hover:-translate-y-0.5 focus:outline-none focus:ring-4 focus:ring-blue-300 active:scale-95">
+                    開始計算 <i class="fa-solid fa-arrow-right ml-2"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Result Section (隱藏) -->
+        <div id="resultSection" class="hidden bg-gray-50/80 px-8 py-8 border-t border-gray-200">
+            <div class="text-center">
+                <span id="ageGroupBadge" class="inline-block px-3 py-1 rounded-full text-xs font-bold mb-3"></span>
+                <h2 class="text-gray-500 font-medium mb-1">您的 BMI 指數為</h2>
+                <div class="flex items-center justify-center justify-center space-x-2">
+                    <span id="bmiValue" class="text-5xl font-black text-gray-800 tracking-tighter"></span>
+                </div>
+                
+                <div id="statusBox" class="mt-4 inline-block px-6 py-2 rounded-xl text-lg font-bold text-white shadow-md">
+                    <!-- 狀態將動態顯示在這裡 -->
+                </div>
+
+                <!-- BMI 視覺化進度條 -->
+                <div class="bmi-bar-container">
+                    <div id="bmiMarker" class="bmi-marker" style="left: 0%;"></div>
+                </div>
+                <div class="flex justify-between text-xs text-gray-400 font-medium px-1">
+                    <span>過輕</span>
+                    <span>正常</span>
+                    <span>過重</span>
+                    <span>肥胖</span>
+                </div>
+
+                <div class="mt-6 bg-white p-4 rounded-xl shadow-sm border border-gray-100 text-left">
+                    <h3 class="text-sm font-bold text-gray-700 mb-2"><i class="fa-solid fa-stethoscope mr-2 text-teal-500"></i>健康建議</h3>
+                    <p id="healthAdvice" class="text-sm text-gray-600 leading-relaxed"></p>
+                </div>
+
+                <!-- AI 專屬建議區塊 -->
+                <div class="mt-6 border-t border-gray-200 pt-6">
+                    <button id="aiAdviceBtn" onclick="generateAIAdvice()" class="w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white font-bold py-3 px-4 rounded-xl shadow-lg transform transition hover:-translate-y-0.5 focus:outline-none focus:ring-4 focus:ring-purple-300 active:scale-95 flex items-center justify-center">
+                        ✨ 獲取 AI 專屬飲食與運動計畫
+                    </button>
+                    <div id="aiLoading" class="hidden mt-4 text-center text-purple-600 font-medium">
+                        <i class="fa-solid fa-spinner fa-spin text-xl mr-2"></i> <span class="animate-pulse">AI 正在為您量身打造專屬計畫...</span>
+                    </div>
+                    <div id="aiResultContainer" class="hidden mt-4 bg-white p-5 rounded-xl shadow-sm border border-purple-200 text-left relative overflow-hidden">
+                        <div class="absolute top-0 left-0 w-1 h-full bg-gradient-to-b from-purple-500 to-pink-500"></div>
+                        <h3 class="text-sm font-bold text-purple-700 mb-3 flex items-center">
+                            <i class="fa-solid fa-wand-magic-sparkles mr-2"></i> ✨ 專屬 AI 健康指引
+                        </h3>
+                        <div id="aiAdviceContent" class="text-sm text-gray-700 leading-relaxed"></div>
+                    </div>
+                </div>
+
+                <button onclick="resetForm()" class="mt-6 text-gray-500 hover:text-gray-800 font-medium transition flex items-center justify-center w-full">
+                    <i class="fa-solid fa-rotate-left mr-2"></i> 重新計算
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 右側：BMI 對照表 -->
+    <div class="glass-card w-full max-w-lg lg:max-w-md rounded-3xl shadow-2xl overflow-hidden p-6 md:p-8 flex flex-col h-fit">
+        <h2 class="text-2xl font-bold text-gray-800 mb-6 flex items-center">
+            <i class="fa-solid fa-list-check text-teal-500 mr-3 text-3xl"></i> BMI 標準對照表
+        </h2>
+
+        <!-- 一般成人 -->
+        <div class="mb-6">
+            <h3 class="text-md font-bold text-blue-700 mb-3 flex items-center bg-blue-50 px-3 py-1.5 rounded-lg w-fit">
+                <i class="fa-solid fa-person mr-2"></i>一般成人 (18-64歲)
+            </h3>
+            <div class="overflow-hidden rounded-xl border border-gray-200 bg-white/50">
+                <table class="w-full text-sm text-left text-gray-700">
+                    <thead class="bg-gray-100/80 text-gray-600">
+                        <tr><th class="px-4 py-2 font-medium w-24">狀態</th><th class="px-4 py-2 font-medium">BMI 範圍</th></tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        <tr class="hover:bg-white transition"><td class="px-4 py-2.5 font-bold text-blue-500">過輕</td><td class="px-4 py-2.5">BMI &lt; 18.5</td></tr>
+                        <tr class="hover:bg-white transition"><td class="px-4 py-2.5 font-bold text-emerald-500">正常</td><td class="px-4 py-2.5">18.5 &le; BMI &lt; 24</td></tr>
+                        <tr class="hover:bg-white transition"><td class="px-4 py-2.5 font-bold text-amber-500">過重</td><td class="px-4 py-2.5">24 &le; BMI &lt; 27</td></tr>
+                        <tr class="hover:bg-white transition"><td class="px-4 py-2.5 font-bold text-rose-500">肥胖</td><td class="px-4 py-2.5">BMI &ge; 27</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 銀髮族 -->
+        <div class="mb-6">
+            <h3 class="text-md font-bold text-amber-700 mb-3 flex items-center bg-amber-50 px-3 py-1.5 rounded-lg w-fit">
+                <i class="fa-solid fa-person-cane mr-2"></i>銀髮族 (&ge;65歲)
+            </h3>
+            <div class="overflow-hidden rounded-xl border border-gray-200 bg-white/50">
+                <table class="w-full text-sm text-left text-gray-700">
+                    <thead class="bg-gray-100/80 text-gray-600">
+                        <tr><th class="px-4 py-2 font-medium w-24">狀態</th><th class="px-4 py-2 font-medium">BMI 範圍</th></tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        <tr class="hover:bg-white transition"><td class="px-4 py-2.5 font-bold text-blue-500">過輕</td><td class="px-4 py-2.5">BMI &lt; 22.5</td></tr>
+                        <tr class="hover:bg-white transition"><td class="px-4 py-2.5 font-bold text-emerald-500">正常</td><td class="px-4 py-2.5">22.5 &le; BMI &lt; 27</td></tr>
+                        <tr class="hover:bg-white transition"><td class="px-4 py-2.5 font-bold text-rose-500">過重/肥胖</td><td class="px-4 py-2.5">BMI &ge; 27</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 兒童及青少年 -->
+        <div>
+            <h3 class="text-md font-bold text-purple-700 mb-2 flex items-center bg-purple-50 px-3 py-1.5 rounded-lg w-fit">
+                <i class="fa-solid fa-child-reaching mr-2"></i>兒童及青少年 (&lt;18歲)
+            </h3>
+            <div class="bg-white/50 p-4 rounded-xl border border-gray-200 flex items-start">
+                <i class="fa-solid fa-circle-info text-purple-400 mt-0.5 mr-2"></i>
+                <p class="text-sm text-gray-600 leading-relaxed">
+                    標準會隨年齡與性別變動，無單一固定數值。請務必對照衛生福利部之<strong class="text-purple-600">「兒童及青少年生長曲線」</strong>。
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 儲存目前使用者的數據以供 AI 使用
+        let currentUserData = null;
+        const apiKey = ""; // Gemini API Key 會在執行環境中自動注入
+
+        function calculateBMI() {
+            const age = parseInt(document.getElementById('age').value);
+            const heightCm = parseFloat(document.getElementById('height').value);
+            const weight = parseFloat(document.getElementById('weight').value);
+            const errorMsg = document.getElementById('errorMsg');
+
+            // 驗證輸入
+            if (!age || !heightCm || !weight || age <= 0 || heightCm <= 0 || weight <= 0) {
+                errorMsg.classList.remove('hidden');
+                return;
+            }
+            errorMsg.classList.add('hidden');
+
+            // 計算 BMI
+            const heightM = heightCm / 100;
+            const bmi = (weight / (heightM * heightM)).toFixed(1);
+
+            // 判斷結果
+            let status = '';
+            let colorClass = '';
+            let advice = '';
+            let markerPos = 0; // 用於進度條 (0-100%)
+            let ageGroup = '';
+            let badgeClass = '';
+
+            // 根據年齡層判斷 (依據台灣國健署標準)
+            if (age < 18) {
+                ageGroup = '兒童及青少年 (<18歲)';
+                badgeClass = 'bg-purple-100 text-purple-700';
+                
+                // 兒童青少年需要對照生長曲線，這裡給予通用建議
+                status = '需對照生長曲線';
+                colorClass = 'bg-purple-500';
+                advice = '兒童及青少年的 BMI 標準會隨年齡和性別變動。請參考「衛生福利部兒童及青少年生長曲線」以獲得最準確的健康評估。建議培養均衡飲食及規律運動習慣。';
+                
+                // 大略落點估算 (僅供進度條視覺參考，非醫療絕對標準)
+                if (bmi < 15) markerPos = 15;
+                else if (bmi < 22) markerPos = 35;
+                else if (bmi < 25) markerPos = 60;
+                else markerPos = 85;
+
+            } else if (age >= 65) {
+                ageGroup = '銀髮族 (≥65歲)';
+                badgeClass = 'bg-amber-100 text-amber-700';
+                
+                // 65歲以上標準: 正常 22.5~27
+                if (bmi < 22.5) {
+                    status = '體重過輕';
+                    colorClass = 'bg-blue-500';
+                    advice = '銀髮族體重過輕可能增加營養不良、衰弱症及肌少症的風險。建議增加優質蛋白質攝取，並進行適度阻力訓練。';
+                    markerPos = (bmi / 22.5) * 20; // 0-20%
+                } else if (bmi >= 22.5 && bmi < 27) {
+                    status = '正常範圍';
+                    colorClass = 'bg-emerald-500';
+                    advice = '太棒了！您的體重控制在銀髮族最理想的範圍。請繼續保持均衡飲食與規律活動，有助於維持免疫力與肌肉量。';
+                    markerPos = 20 + ((bmi - 22.5) / 4.5) * 30; // 20-50%
+                } else {
+                    status = '過重 / 肥胖';
+                    colorClass = 'bg-rose-500';
+                    advice = '體重偏高可能增加心血管負擔及關節壓力。建議避免高糖高油食物，選擇對關節負擔較小的運動（如游泳、快走），並諮詢醫師意見。';
+                    markerPos = bmi >= 30 ? 95 : 50 + ((bmi - 27) / 3) * 20; // 50-100%
+                }
+            } else {
+                ageGroup = '一般成人 (18-64歲)';
+                badgeClass = 'bg-blue-100 text-blue-700';
+                
+                // 一般成人標準: 正常 18.5~24
+                if (bmi < 18.5) {
+                    status = '體重過輕';
+                    colorClass = 'bg-blue-500';
+                    advice = '您的體重過輕，可能導致免疫力下降。建議多攝取營養豐富的食物，增加熱量及蛋白質攝取，並搭配肌力訓練。';
+                    markerPos = (bmi / 18.5) * 20; // 0-20%區間
+                } else if (bmi >= 18.5 && bmi < 24) {
+                    status = '正常範圍';
+                    colorClass = 'bg-emerald-500';
+                    advice = '恭喜！您的體重在標準範圍內。請繼續保持良好的飲食習慣和規律運動，以維持目前的健康狀態。';
+                    markerPos = 20 + ((bmi - 18.5) / 5.5) * 30; // 20-50%區間
+                } else if (bmi >= 24 && bmi < 27) {
+                    status = '體重過重';
+                    colorClass = 'bg-amber-500';
+                    advice = '您的體重處於過重邊緣。建議開始留意飲食，減少含糖飲料與高熱量零食，並每週維持至少150分鐘的中等強度運動。';
+                    markerPos = 50 + ((bmi - 24) / 3) * 20; // 50-70%區間
+                } else {
+                    status = '肥胖';
+                    colorClass = 'bg-rose-500';
+                    advice = '肥胖易引發代謝症候群、心血管疾病及糖尿病。建議尋求專業營養師或醫師協助，制定安全的減重計畫，逐步調整生活型態。';
+                    markerPos = bmi >= 35 ? 95 : 70 + ((bmi - 27) / 8) * 30; // 70-100%區間
+                }
+            }
+
+            // 限制標記位置在 2% 到 98% 之間，避免超出容器
+            markerPos = Math.max(2, Math.min(98, markerPos));
+
+            // 儲存數據供 AI 呼叫使用
+            currentUserData = {
+                age: age,
+                height: heightCm,
+                weight: weight,
+                bmi: bmi,
+                status: status,
+                ageGroup: ageGroup
+            };
+
+            // 更新 UI
+            document.getElementById('bmiValue').textContent = bmi;
+            
+            const statusBox = document.getElementById('statusBox');
+            statusBox.textContent = status;
+            statusBox.className = `mt-4 inline-block px-6 py-2 rounded-xl text-lg font-bold text-white shadow-md ${colorClass}`;
+            
+            document.getElementById('healthAdvice').textContent = advice;
+            
+            const ageBadge = document.getElementById('ageGroupBadge');
+            ageBadge.textContent = ageGroup;
+            ageBadge.className = `inline-block px-3 py-1 rounded-full text-xs font-bold mb-3 ${badgeClass}`;
+
+            // 顯示結果區塊並加上動畫
+            const resultSection = document.getElementById('resultSection');
+            resultSection.classList.remove('hidden');
+            resultSection.classList.add('result-enter');
+            
+            // 延遲更新進度條以產生動畫效果
+            setTimeout(() => {
+                document.getElementById('bmiMarker').style.left = `${markerPos}%`;
+            }, 100);
+
+            // 平滑滾動到結果
+            resultSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        async function generateAIAdvice() {
+            if (!currentUserData) return;
+
+            const btn = document.getElementById('aiAdviceBtn');
+            const loading = document.getElementById('aiLoading');
+            const resultContainer = document.getElementById('aiResultContainer');
+            const contentDiv = document.getElementById('aiAdviceContent');
+
+            // 切換 UI 狀態
+            btn.classList.add('hidden');
+            resultContainer.classList.add('hidden');
+            loading.classList.remove('hidden');
+
+            const prompt = `你是一位溫暖且專業的健康顧問與營養師。請根據以下使用者的基本資料，為他/她量身打造一份簡單、具體且容易執行的「每日飲食指南」與「運動計畫建議」 (總字數約 200-250 字)。
+            
+            使用者資料：
+            - 年齡群體：${currentUserData.ageGroup} (${currentUserData.age} 歲)
+            - 身高：${currentUserData.height} 公分
+            - 體重：${currentUserData.weight} 公斤
+            - BMI 指數：${currentUserData.bmi}
+            - 體態狀態：${currentUserData.status}
+
+            請直接回傳 HTML 格式的內容（請使用 <ul>, <li>, <strong>, <p> 等標籤排版），不要包含 \`\`\`html 這樣的 Markdown 外框，直接回傳乾淨的內部 HTML 即可。`;
+
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }],
+                systemInstruction: { parts: [{ text: "You are a helpful health assistant. Output strictly in valid HTML tags for styling without Markdown fences." }] }
+            };
+
+            const delays = [1000, 2000, 4000, 8000, 16000];
+            let responseData = null;
+
+            for (let i = 0; i < 5; i++) {
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                    responseData = await response.json();
+                    break; // 成功則跳出迴圈
+                } catch (error) {
+                    if (i === 4) {
+                        loading.classList.add('hidden');
+                        btn.classList.remove('hidden');
+                        contentDiv.innerHTML = "<p class='text-red-500'>目前無法連線至 AI 服務，請稍後再試。</p>";
+                        resultContainer.classList.remove('hidden');
+                        return;
+                    }
+                    await new Promise(res => setTimeout(res, delays[i]));
+                }
+            }
+
+            if (responseData && responseData.candidates && responseData.candidates[0].content.parts[0].text) {
+                let htmlContent = responseData.candidates[0].content.parts[0].text;
+                // 清理可能包含的 Markdown 外框
+                htmlContent = htmlContent.replace(/\`\`\`(?:html)?/gi, '').replace(/\`\`\`/g, '').trim();
+                
+                contentDiv.innerHTML = htmlContent;
+                loading.classList.add('hidden');
+                resultContainer.classList.remove('hidden');
+            }
+        }
+
+        function resetForm() {
+            document.getElementById('age').value = '';
+            document.getElementById('height').value = '';
+            document.getElementById('weight').value = '';
+            
+            const resultSection = document.getElementById('resultSection');
+            resultSection.classList.add('hidden');
+            resultSection.classList.remove('result-enter');
+            document.getElementById('bmiMarker').style.left = '0%';
+            
+            // 重置 AI 區塊狀態
+            document.getElementById('aiAdviceBtn').classList.remove('hidden');
+            document.getElementById('aiLoading').classList.add('hidden');
+            document.getElementById('aiResultContainer').classList.add('hidden');
+            document.getElementById('aiAdviceContent').innerHTML = '';
+            currentUserData = null;
+            
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+    </script>
+</body>
+</html>
