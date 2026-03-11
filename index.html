@@ -179,6 +179,12 @@
                     <p id="healthAdvice" class="text-sm text-gray-600 leading-relaxed"></p>
                 </div>
 
+                <!-- 飲食改善方案 (新增區塊) -->
+                <div id="dietPlanContainer" class="hidden mt-4 p-4 rounded-xl shadow-sm border text-left transition-all">
+                    <h3 id="dietPlanTitle" class="text-sm font-bold mb-2 flex items-center"></h3>
+                    <ul id="dietPlanList" class="text-sm text-gray-700 leading-relaxed list-disc pl-5 space-y-1.5"></ul>
+                </div>
+
                 <!-- AI 專屬建議區塊 -->
                 <div class="mt-6 border-t border-gray-200 pt-6">
                     <button id="aiAdviceBtn" onclick="generateAIAdvice()" class="w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white font-bold py-3 px-4 rounded-xl shadow-lg transform transition hover:-translate-y-0.5 focus:outline-none focus:ring-4 focus:ring-purple-300 active:scale-95 flex items-center justify-center">
@@ -291,6 +297,13 @@
             let markerPos = 0; // 用於進度條 (0-100%)
             let ageGroup = '';
             let badgeClass = '';
+            
+            // 飲食方針變數
+            let dietTitle = '';
+            let dietItems = [];
+            let dietContainerClass = '';
+            let dietTitleClass = '';
+            let dietIcon = '';
 
             // 根據年齡層判斷 (依據台灣國健署標準)
             if (age < 18) {
@@ -307,6 +320,17 @@
                 else if (bmi < 22) markerPos = 35;
                 else if (bmi < 25) markerPos = 60;
                 else markerPos = 85;
+
+                // 兒童青少年飲食建議
+                dietTitle = '成長期發育飲食建議';
+                dietIcon = '<i class="fa-solid fa-carrot mr-2"></i>';
+                dietContainerClass = 'bg-purple-50 border-purple-100';
+                dietTitleClass = 'text-purple-700';
+                dietItems = [
+                    '<strong>多樣化飲食：</strong> 鼓勵不偏食，攝取各類顏色的蔬菜水果。',
+                    '<strong>充足鈣質與蛋白質：</strong> 成長期需要足夠的鮮奶、優酪乳與優質蛋白質幫助骨骼發育。',
+                    '<strong>減少精緻零食：</strong> 限制糖果、炸物與含糖飲料，以免影響正餐食慾及生長激素分泌。'
+                ];
 
             } else if (age >= 65) {
                 ageGroup = '銀髮族 (≥65歲)';
@@ -360,6 +384,43 @@
             // 限制標記位置在 2% 到 98% 之間，避免超出容器
             markerPos = Math.max(2, Math.min(98, markerPos));
 
+            // 判斷成人與銀髮族的飲食方案
+            if (age >= 18) {
+                if (status.includes('過輕')) {
+                    dietTitle = '增肌增重飲食方案';
+                    dietIcon = '<i class="fa-solid fa-bowl-food mr-2"></i>';
+                    dietContainerClass = 'bg-blue-50 border-blue-200';
+                    dietTitleClass = 'text-blue-700';
+                    dietItems = [
+                        '<strong>少量多餐：</strong> 每天可安排 5-6 餐，在不增加腸胃負擔下提高總熱量。',
+                        '<strong>優質蛋白質：</strong> 多吃雞蛋、牛奶、豆漿、魚肉等，搭配肌力訓練幫助肌肉生長。',
+                        '<strong>增加健康油脂：</strong> 堅果、酪梨、橄欖油體積小熱量高，是增重的好幫手。',
+                        '<strong>液體熱量補充：</strong> 餐間可飲用全脂牛奶、無糖豆漿或果昔來補充熱量。'
+                    ];
+                } else if (status.includes('過重') || status.includes('肥胖')) {
+                    dietTitle = '減脂控體飲食方案';
+                    dietIcon = '<i class="fa-solid fa-leaf mr-2"></i>';
+                    dietContainerClass = 'bg-rose-50 border-rose-200';
+                    dietTitleClass = 'text-rose-700';
+                    dietItems = [
+                        '<strong>控制總熱量：</strong> 每日攝取熱量應低於消耗量，建議減少 300-500 大卡。',
+                        '<strong>211餐盤法則：</strong> 每餐蔬菜佔1/2、蛋白質佔1/4、全穀雜糧佔1/4，增加飽足感。',
+                        '<strong>戒除游離糖：</strong> 嚴格避免含糖飲料、甜點與精緻加工食品。',
+                        '<strong>優質水分補充：</strong> 每日飲水量建議達體重(kg) × 30~40cc，促進代謝。'
+                    ];
+                } else {
+                    dietTitle = '日常保養飲食方案';
+                    dietIcon = '<i class="fa-solid fa-apple-whole mr-2"></i>';
+                    dietContainerClass = 'bg-emerald-50 border-emerald-200';
+                    dietTitleClass = 'text-emerald-700';
+                    dietItems = [
+                        '<strong>維持均衡：</strong> 繼續保持全穀雜糧、豆魚蛋肉、蔬菜、水果的均衡比例。',
+                        '<strong>原型食物為主：</strong> 盡量減少過度加工食品，選擇天然原型食物。',
+                        '<strong>規律進食：</strong> 維持定時定量的良好飲食習慣，避免暴飲暴食。'
+                    ];
+                }
+            }
+
             // 儲存數據供 AI 呼叫使用
             currentUserData = {
                 age: age,
@@ -382,6 +443,17 @@
             const ageBadge = document.getElementById('ageGroupBadge');
             ageBadge.textContent = ageGroup;
             ageBadge.className = `inline-block px-3 py-1 rounded-full text-xs font-bold mb-3 ${badgeClass}`;
+
+            // 更新飲食方案 UI
+            const dietContainer = document.getElementById('dietPlanContainer');
+            const dietTitleEl = document.getElementById('dietPlanTitle');
+            const dietListEl = document.getElementById('dietPlanList');
+
+            dietContainer.className = `mt-4 p-4 rounded-xl shadow-sm border text-left transition-all ${dietContainerClass}`;
+            dietTitleEl.className = `text-sm font-bold mb-2 flex items-center ${dietTitleClass}`;
+            dietTitleEl.innerHTML = `${dietIcon} ${dietTitle}`;
+            dietListEl.innerHTML = dietItems.map(item => `<li>${item}</li>`).join('');
+            dietContainer.classList.remove('hidden');
 
             // 顯示結果區塊並加上動畫
             const resultSection = document.getElementById('resultSection');
@@ -474,6 +546,9 @@
             resultSection.classList.remove('result-enter');
             document.getElementById('bmiMarker').style.left = '0%';
             
+            // 隱藏飲食方案
+            document.getElementById('dietPlanContainer').classList.add('hidden');
+
             // 重置 AI 區塊狀態
             document.getElementById('aiAdviceBtn').classList.remove('hidden');
             document.getElementById('aiLoading').classList.add('hidden');
